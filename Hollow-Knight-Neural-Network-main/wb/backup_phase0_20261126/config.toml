@@ -1,0 +1,96 @@
+# ============================================================
+# Hollow Knight RL 训练环境配置
+# 所有相对路径均相对于本文件所在目录（wb/）
+# 修改后无需改动原项目任何文件
+# ============================================================
+
+[paths]
+# 原项目根目录（包含 Python/ 与 C#/ 的那一层）
+project_root = ".."
+# 本环境自己的产物目录（权重 / 统计 / 曲线 / 日志）
+checkpoint_dir = "checkpoints/weights"
+stats_dir = "checkpoints/statistic"
+assets_dir = "assets"
+log_dir = "logs"
+
+[env]
+# 与 C# DataExtractorMod 中 NamedPipeServerStream("HK_RL_Pipe") 对应
+pipe_name = "HK_RL_Pipe"
+# Hall of Gods 中 Hornet Protector 场景名 "GG_Hornet_1" 的 C# GetHashCode()
+boss_scene_hash = 423158243
+# 帧堆叠数量（上游 main.py 中 NUM_FRAMES）
+num_frames = 4
+# 每帧特征数 = 15 + boss_state_amount；预训练权重要求 77 -> 92 维/帧 -> 368 维输入
+# 该值由游戏内 "Control" FSM 的状态数量决定，换 BOSS 或换游戏版本时需要重新确认
+boss_state_amount = 77
+
+[game]
+path = "D:/SteamLibrary/steamapps/common/Hollow Knight"
+exe = "hollow_knight.exe"
+# 相对游戏目录
+plugin_dll = "BepInEx/plugins/DataExtractor.dll"
+# 训练用 mod 构建：3 倍速 + 目标 boss 房（GG_Hornet_1）自动重开。
+# 普通 DataExtractor.dll 只发数据、不会重开，装上它会导致胜利后留在诸神堂。
+plugin_build = "DataExtractor_3x_restart.dll"
+# 网页控制台“启动游戏”按钮使用的 Steam AppID（Hollow Knight = 367520）
+steam_appid = 367520
+
+[train]
+# 上游 main.py 里 is_training 恒为 False（只推理不训练），本环境默认开启训练
+enabled = true
+# 0 表示一直训练，直到按 Ctrl+C 或游戏关闭
+total_frames = 0
+# 每多少帧落盘一次（上游 SAVE_INTERVAL）
+save_interval = 90000
+# 每多少个 episode 画一次训练曲线
+plot_interval = 25
+# 每多少个 episode 保存一次统计文件
+stats_interval = 25
+# 每多少帧执行一次 PPO 更新（上游 UPDATE_TIMESTEP）
+update_timestep = 4096
+# cpu / cuda / auto；该网络非常小，CPU 反而常常更快、更稳
+device = "cpu"
+# 首次运行时从原项目 Python/Checkpoints 复制预训练权重与统计
+seed_from_project = true
+# 随机种子（仅影响新增的初始化，不影响已加载的权重）
+seed = 2024
+
+[ppo]
+lr = 0.0003
+gamma = 0.99
+lam = 0.95
+k_epochs = 8
+eps_clip = 0.2
+mini_batch_size = 64
+
+[console]
+# 交互式控制台（rich 仪表盘 + 键盘热键）；只在真正的终端里生效，重定向/后台自动关闭
+enabled = true
+refresh_hz = 4
+
+[tensorboard]
+enabled = true
+# 相对于 wb/；每个 run 一个子目录
+logdir = "runs/tb"
+port = 6006
+# 启动训练时自动拉起 TensorBoard 服务（控制台按 t 也会拉起）
+autostart = true
+open_browser = false
+
+[web]
+# 网页控制台：打开页面不会自动训练，需在页面里勾选确认
+host = "127.0.0.1"
+port = 8000
+open_browser = true
+
+[report]
+# 报告输出目录（相对于 wb/）
+output_dir = "报告"
+
+# 无游戏自检用的模拟对局参数（python runtime/train.py --mock）
+[mock]
+frames = 2400
+hz = 240.0
+seed = 7
+boss_hp = 220
+max_steps = 900

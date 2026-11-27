@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hollow Knight PPO · 网页控制台</title>
+<style>
+  :root {
+    --bg: #0b1220;
+    --panel: #121b2e;
+    --panel-2: #17233a;
+    --line: #22304d;
+    --text: #e6edf7;
+    --muted: #8fa3c0;
+    --blue: #4f8cff;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: radial-gradient(1200px 600px at 20% -10%, #16305c 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 26px 20px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 22px; margin: 0; letter-spacing: .5px; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .status-wrap { display: flex; align-items: center; gap: 10px; }
+  .badge { padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+           background: #1e293b; color: var(--muted); border: 1px solid var(--line); }
+  .badge.running { background: rgba(34,197,94,.14); color: #4ade80; border-color: rgba(34,197,94,.4); }
+  .badge.paused { background: rgba(245,158,11,.14); color: #fbbf24; border-color: rgba(245,158,11,.4); }
+  .badge.finished { background: rgba(79,140,255,.14); color: #93c5fd; border-color: rgba(79,140,255,.4); }
+  .badge.error { background: rgba(239,68,68,.14); color: #fca5a5; border-color: rgba(239,68,68,.45); }
+  .runid { color: var(--muted); font-size: 12px; }
+
+  .panel { background: linear-gradient(180deg, var(--panel), var(--panel-2));
+           border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; margin-top: 20px; }
+  .panel h2 { margin: 0 0 6px; font-size: 16px; }
+  .hint { color: var(--muted); font-size: 13px; line-height: 1.6; }
+  .row { display: flex; gap: 22px; flex-wrap: wrap; margin: 14px 0; align-items: center; }
+  .row label { color: var(--text); font-size: 14px; }
+  input[type="number"], select {
+    background: #0c1526; color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 10px; font-size: 13px; outline: none;
+  }
+  input[type="number"] { width: 110px; }
+  input[type="range"] { width: 160px; }
+  .confirm { display: flex; gap: 10px; align-items: flex-start; background: rgba(245,158,11,.08);
+             border: 1px solid rgba(245,158,11,.35); border-radius: 10px; padding: 12px 14px; margin: 16px 0; }
+  .confirm input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--amber); }
+  button {
+    border: 1px solid var(--line); background: #1c2a44; color: var(--text);
+    border-radius: 10px; padding: 9px 16px; font-size: 14px; cursor: pointer;
+    transition: .15s; font-weight: 550;
+  }
+  button:hover:not(:disabled) { background: #24365a; border-color: #34507f; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: linear-gradient(135deg, #2563eb, #0ea5e9); border: none; }
+  button.primary:hover:not(:disabled) { filter: brightness(1.1); }
+  button.danger { background: rgba(239,68,68,.16); border-color: rgba(239,68,68,.45); color: #fca5a5; }
+  button.good { background: rgba(34,197,94,.16); border-color: rgba(34,197,94,.4); color: #86efac; }
+  button.warn { background: rgba(245,158,11,.16); border-color: rgba(245,158,11,.4); color: #fcd34d; }
+  .hidden { display: none !important; }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 20px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+  .card .value { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .card .sub { color: var(--muted); font-size: 11px; margin-top: 4px; }
+
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; margin-top: 20px; }
+  .chart { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .chart h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-weight: 600;
+              display: flex; justify-content: space-between; }
+  .chart canvas { width: 100%; height: 180px; display: block; }
+
+  .grid2 { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; margin-top: 20px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  .box h3 { margin: 0 0 10px; font-size: 14px; }
+  pre#messages { margin: 0; white-space: pre-wrap; word-break: break-all; color: #b7c6de;
+                 font-size: 12px; line-height: 1.7; font-family: "Cascadia Mono", Consolas, monospace; }
+  #reportList { list-style: none; padding: 0; margin: 10px 0 0; max-height: 180px; overflow: auto; }
+  #reportList li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0;
+                   border-bottom: 1px dashed var(--line); font-size: 13px; }
+  #reportList a { color: #93c5fd; text-decoration: none; }
+  #reportList a:hover { text-decoration: underline; }
+  #reportList .meta { color: var(--muted); font-size: 11px; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .toolbar .sep { width: 1px; height: 26px; background: var(--line); }
+  .lr-box { display: flex; align-items: center; gap: 6px; }
+  .toast { position: fixed; right: 20px; bottom: 20px; background: #1e293b; border: 1px solid var(--line);
+           color: var(--text); padding: 12px 16px; border-radius: 10px; font-size: 13px; max-width: 420px;
+           opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; z-index: 50; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  footer { margin-top: 30px; color: #5b708f; font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Hollow Knight PPO · 网页控制台</h1>
+      <div class="sub">打开页面不会自动训练，确认后才会启动；训练数据实时写入 TensorBoard。</div>
+    </div>
+    <div class="status-wrap">
+      <span id="badge" class="badge">连接中…</span>
+      <span id="runid" class="runid"></span>
+    </div>
+  </header>
+
+  <!-- 开始训练：必须勾选确认 -->
+  <section id="startPanel" class="panel">
+    <h2>开始一次训练</h2>
+    <p class="hint">选择模式与参数，勾选确认后点击「确认并开始训练」。真实训练需要游戏已启动并进入 Hornet Protector。</p>
+    <div class="row">
+      <label><input type="radio" name="mode" value="real" checked> 真实训练（游戏 + mod + 手柄驱动）</label>
+      <label><input type="radio" name="mode" value="mock"> 模拟自检（无需游戏，用于验证管线）</label>
+    </div>
+    <div class="row" style="border-top:1px dashed var(--line);padding-top:14px">
+      <button id="gameBtn" class="good">启动游戏并加载 DataExtractor</button>
+      <span id="gameStatus" class="hint">游戏未启动</span>
+    </div>
+    <div class="row">
+      <label>单次训练局数 <input id="maxEpisodes" type="number" min="0" step="10" value="0"> <span class="hint">0 = 默认 300 局</span></label>
+      <label>最大帧数 <input id="maxFrames" type="number" min="0" step="1000" value="0"> <span class="hint">0 = 不限制</span></label>
+      <label>设备
+        <select id="device">
+          <option value="">跟随配置</option>
+          <option value="cpu">CPU</option>
+          <option value="cuda">CUDA</option>
+          <option value="auto">自动</option>
+        </select>
+      </label>
+      <label>PPO 更新间隔 <input id="updateTimestep" type="number" min="64" step="64" value="" placeholder="4096"> <span class="hint">留空 = 配置值</span></label>
+    </div>
+    <label class="confirm">
+      <input type="checkbox" id="confirmCheck">
+      <span>我确认：游戏已启动、BepInEx 已加载 DataExtractor、并已进入 Hall of Gods 的 Hornet Protector（模拟模式无需游戏）。</span>
+    </label>
+    <button id="startBtn" class="primary" disabled>确认并开始训练</button>
+  </section>
+
+  <!-- 运行中控制 -->
+  <section id="controlPanel" class="panel hidden">
+    <h2>训练控制</h2>
+    <div class="toolbar">
+      <button id="pauseBtn" class="warn">暂停</button>
+      <button id="saveBtn" class="good">立即保存</button>
+      <button id="stopBtn" class="danger">停止训练</button>
+      <div class="sep"></div>
+      <div class="lr-box">
+        <span class="hint">学习率</span>
+        <button id="lrDown" title="÷1.5">−</button>
+        <input id="lrInput" type="number" step="0.00001" min="0.00001" max="0.01" style="width:120px">
+        <button id="lrUp" title="×1.5">＋</button>
+        <button id="lrApply">应用</button>
+      </div>
+      <div class="sep"></div>
+      <button id="tbBtn">TensorBoard</button>
+      <button id="reportBtn" class="primary">一键生成报告</button>
+    </div>
+    <p class="hint" style="margin:12px 0 0">
+      暂停后仍会推理与操作游戏，只是不更新权重；停止会保存模型、统计和曲线。
+    </p>
+  </section>
+
+  <section class="kpis">
+    <div class="card"><div class="label">Episode</div><div class="value" id="kEpisode">—</div><div class="sub" id="kFrames">—</div></div>
+    <div class="card"><div class="label">本次对局</div><div class="value" id="kRunEpisodes">—</div><div class="sub" id="kTarget">目标 —</div></div>
+    <div class="card"><div class="label">总胜率</div><div class="value" id="kWinRate">—</div><div class="sub" id="kRecord">—</div></div>
+    <div class="card"><div class="label">近 100 局胜率</div><div class="value" id="kWinRate100">—</div><div class="sub">滚动窗口</div></div>
+    <div class="card"><div class="label">最近奖励</div><div class="value" id="kReward">—</div><div class="sub" id="kMean">—</div></div>
+    <div class="card"><div class="label">最佳平均奖励</div><div class="value" id="kBest">—</div><div class="sub">100 局均值</div></div>
+    <div class="card"><div class="label">最近损失</div><div class="value" id="kLoss">—</div><div class="sub" id="kPolicy">—</div></div>
+    <div class="card"><div class="label">策略熵</div><div class="value" id="kEntropy">—</div><div class="sub">探索程度</div></div>
+    <div class="card"><div class="label">速度</div><div class="value" id="kFps">—</div><div class="sub" id="kElapsed">—</div></div>
+    <div class="card"><div class="label">学习率</div><div class="value" id="kLr">—</div><div class="sub" id="kDevice">—</div></div>
+  </section>
+
+  <section class="charts">
+    <div class="chart"><h3><span>奖励（最近 300 局）</span><span id="rewardRange"></span></h3><canvas id="chartReward"></canvas></div>
+    <div class="chart"><h3><span>胜率（近 100 局）</span><span id="winRange"></span></h3><canvas id="chartWin"></canvas></div>
+    <div class="chart"><h3><span>损失</span><span id="lossRange"></span></h3><canvas id="chartLoss"></canvas></div>
+    <div class="chart"><h3><span>策略熵</span><span id="entRange"></span></h3><canvas id="chartEntropy"></canvas></div>
+  </section>
+
+  <div class="grid2">
+    <div class="box">
+      <h3>运行日志</h3>
+      <pre id="messages">等待连接…</pre>
+    </div>
+    <div class="box">
+      <h3>报告</h3>
+      <button id="reportBtn2" class="primary" style="width:100%">一键生成报告</button>
+      <ul id="reportList"></ul>
+      <div class="hint" id="reportDir"></div>
+    </div>
+  </div>
+
+  <footer>Hollow Knight PPO · wb 网页控制台 <span id="ver"></span> · 数据来源：本次运行 metrics + TensorBoard</footer>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const PAGE_VERSION = "3";
+let lastReportCount = -1;
+let pollTimer = null;
+let lastPhase = "";
+
+function toast(msg, ms = 3200) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("show"), ms);
+}
+
+async function api(path, body) {
+  const opts = body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+  };
+  const res = await fetch(path, opts);
+  let data = null;
+  try { data = await res.json(); } catch (e) { data = { ok: false, error: "响应解析失败" }; }
+  if (!res.ok || data.ok === false) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+
+// ---------- 图表 ----------
+function drawChart(canvas, seriesList, opts) {
+  opts = opts || {};
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth || 400, h = canvas.clientHeight || 180;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const points = [];
+  seriesList.forEach(s => s.data.forEach(p => points.push(p)));
+  ctx.font = "11px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+  if (!points.length) {
+    ctx.fillStyle = "#5b708f"; ctx.textAlign = "center";
+    ctx.fillText("等待数据…", w / 2, h / 2);
+    return;
+  }
+  const pad = { l: 46, r: 10, t: 10, b: 20 };
+  let xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+  let minX = Math.min(...xs), maxX = Math.max(...xs);
+  let minY = Math.min(...ys), maxY = Math.max(...ys);
+  if (opts.yMin !== undefined) minY = opts.yMin;
+  if (opts.yMax !== undefined) maxY = opts.yMax;
+  if (maxX === minX) maxX = minX + 1;
+  if (maxY === minY) { maxY = minY + Math.abs(minY || 1) * 0.1; minY -= Math.abs(minY || 1) * 0.1; }
+  const padY = (maxY - minY) * 0.08;
+  if (opts.yMin === undefined) minY -= padY;
+  if (opts.yMax === undefined) maxY += padY;
+
+  const X = x => pad.l + (x - minX) / (maxX - minX) * (w - pad.l - pad.r);
+  const Y = y => h - pad.b - (y - minY) / (maxY - minY) * (h - pad.t - pad.b);
+
+  // 网格与刻度
+  ctx.strokeStyle = "#22304d"; ctx.lineWidth = 1;
+  ctx.fillStyle = "#7b90ad"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + (h - pad.t - pad.b) * i / 4;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+    const value = maxY - (maxY - minY) * i / 4;
+    ctx.fillText(opts.fmt ? opts.fmt(value) : value.toFixed(1), pad.l - 6, y);
+  }
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (let i = 0; i <= 3; i++) {
+    const x = pad.l + (w - pad.l - pad.r) * i / 3;
+    const value = minX + (maxX - minX) * i / 3;
+    ctx.fillText(Math.round(value).toLocaleString(), x, h - pad.b + 4);
+  }
+
+  // 曲线
+  seriesList.forEach(s => {
+    if (!s.data.length) return;
+    ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.beginPath();
+    s.data.forEach((p, i) => { const x = X(p[0]), y = Y(p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.stroke();
+    if (s.fill) {
+      ctx.lineTo(X(s.data[s.data.length - 1][0]), Y(minY));
+      ctx.lineTo(X(s.data[0][0]), Y(minY));
+      ctx.closePath(); ctx.fillStyle = s.fill; ctx.fill();
+    }
+  });
+
+  // 图例
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  let lx = pad.l + 8;
+  seriesList.forEach(s => {
+    ctx.fillStyle = s.color; ctx.fillRect(lx, pad.t + 2, 10, 3);
+    ctx.fillStyle = "#9fb2cc"; ctx.fillText(s.label, lx + 14, pad.t + 4);
+    lx += ctx.measureText(s.label).width + 30;
+  });
+}
+
+// ---------- 状态 ----------
+function setBadge(phase) {
+  const map = {
+    idle: ["待开始", ""], running: ["训练中", "running"],
+    paused: ["已暂停", "paused"], finished: ["已结束", "finished"],
+    error: ["出错", "error"]
+  };
+  const item = map[phase] || ["连接中…", ""];
+  const el = $("badge");
+  el.textContent = item[0];
+  el.className = "badge " + item[1];
+}
+
+function renderStatus(st) {
+  setBadge(st.phase);
+  $("ver").textContent = st.version ? ("v" + st.version) : "";
+  if (st.version && st.version !== PAGE_VERSION && !$("ver").dataset.warned) {
+    $("ver").dataset.warned = "1";
+    toast("控制台已更新，请按 Ctrl+F5 刷新页面以使用新功能", 8000);
+  }
+  $("runid").textContent = st.run_id ? ("Run " + st.run_id) : "";
+  $("kEpisode").textContent = st.episode ? st.episode.toLocaleString() : "—";
+  $("kFrames").textContent = st.frames ? (st.frames.toLocaleString() + " 帧") : "—";
+  $("kRunEpisodes").textContent = ((st.run_episodes || 0)).toLocaleString() + " 局";
+  const targetEpisodes = st.max_episodes || st.default_episodes || 300;
+  $("kTarget").textContent = "目标 " + targetEpisodes + " 局";
+
+  const g = st.game || {};
+  let gtext = "游戏未启动";
+  if (st.phase === "running" || st.phase === "paused") gtext = "训练中";
+  else if (g.phase === "launching") gtext = "正在启动游戏…（已等待 " + Math.round(g.elapsed || 0) + "s）";
+  else if (g.phase === "loading_mod") gtext = "等待 DataExtractor 加载…（已等待 " + Math.round(g.elapsed || 0) + "s）";
+  else if (g.phase === "ready") gtext = "游戏已启动 · DataExtractor 已加载" + (g.pipe ? " · 数据管道已就绪" : "");
+  else if (g.phase === "error") gtext = "启动失败：" + (g.message || "");
+  else if (g.process) gtext = "游戏已运行";
+  $("gameStatus").textContent = gtext;
+  const gameBusy = g.phase === "launching" || g.phase === "loading_mod";
+  $("gameBtn").disabled = gameBusy;
+  $("gameBtn").textContent = gameBusy ? "正在启动…" : "启动游戏并加载 DataExtractor";
+  $("kWinRate").textContent = st.win_rate == null ? "—" : (st.win_rate * 100).toFixed(1) + "%";
+  $("kRecord").textContent = "胜 " + (st.wins || 0) + " / 负 " + (st.losses || 0) + " / 超时 " + (st.timeouts || 0);
+  $("kWinRate100").textContent = st.win_rate_100 == null ? "—" : (st.win_rate_100 * 100).toFixed(1) + "%";
+  $("kReward").textContent = st.reward == null ? "—" : st.reward.toFixed(2);
+  $("kMean").textContent = st.mean_reward == null ? "—" : ("100 局均值 " + st.mean_reward.toFixed(2));
+  $("kBest").textContent = st.best_reward == null ? "—" : st.best_reward.toFixed(2);
+  $("kLoss").textContent = st.loss == null ? "—" : st.loss.toFixed(3);
+  $("kPolicy").textContent = st.policy_loss == null ? "—" : ("策略 " + st.policy_loss.toFixed(3));
+  $("kEntropy").textContent = st.entropy == null ? "—" : st.entropy.toFixed(3);
+  $("kFps").textContent = st.fps ? st.fps.toFixed(1) : "—";
+  $("kElapsed").textContent = st.elapsed ? fmtTime(st.elapsed) : "—";
+  $("kLr").textContent = st.lr ? st.lr.toExponential(2) : "—";
+  $("kDevice").textContent = st.device || "—";
+  $("lrInput").value = st.lr ? String(st.lr) : "";
+  $("pauseBtn").textContent = st.paused ? "继续" : "暂停";
+  $("pauseBtn").className = st.paused ? "good" : "warn";
+
+  const running = st.phase === "running" || st.phase === "paused";
+  $("startPanel").classList.toggle("hidden", running);
+  $("controlPanel").classList.toggle("hidden", !(running || st.phase === "finished"));
+  $("stopBtn").disabled = !running;
+  $("pauseBtn").disabled = !running;
+  $("saveBtn").disabled = !running;
+  $("startBtn").disabled = !$("confirmCheck").checked;
+  if (st.phase === "finished") {
+    $("startPanel").querySelector("h2").textContent = "开始新的训练";
+    $("startBtn").textContent = "确认并开始新的训练";
+  } else {
+    $("startPanel").querySelector("h2").textContent = "开始一次训练";
+    $("startBtn").textContent = "确认并开始训练";
+  }
+
+  if (st.messages && st.messages.length) {
+    $("messages").textContent = st.messages.join("\n");
+  }
+  if (st.report_dir) $("reportDir").textContent = "报告目录：" + st.report_dir;
+
+  drawChart($("chartReward"), [{ label: "单局奖励", color: "#4f8cff", data: st.reward_series || [] }], { fmt: v => v.toFixed(0) });
+  drawChart($("chartWin"), [{ label: "近 100 局胜率", color: "#22c55e", data: st.winrate_series || [] }], { yMin: 0, yMax: 1, fmt: v => (v * 100).toFixed(0) + "%" });
+  drawChart($("chartLoss"), [{ label: "损失", color: "#f59e0b", data: st.loss_series || [] }], { fmt: v => v.toFixed(1) });
+  drawChart($("chartEntropy"), [{ label: "策略熵", color: "#a78bfa", data: st.entropy_series || [] }], { fmt: v => v.toFixed(1) });
+}
+
+function fmtTime(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const h = String(Math.floor(sec / 3600)).padStart(2, "0");
+  const m = String(Math.floor(sec % 3600 / 60)).padStart(2, "0");
+  const s = String(sec % 60).padStart(2, "0");
+  return h + ":" + m + ":" + s;
+}
+
+async function poll() {
+  try {
+    const st = await api("/api/status");
+    renderStatus(st);
+    if (lastPhase !== st.phase) {
+      if (st.phase === "finished") toast("训练已结束，可以生成报告了");
+      if (st.phase === "error") toast("训练出错：" + (st.error || "未知错误"), 6000);
+      lastPhase = st.phase;
+    }
+  } catch (err) {
+    setBadge("error");
+  }
+}
+
+async function refreshReports() {
+  try {
+    const data = await api("/api/reports");
+    const list = $("reportList");
+    if (data.reports.length === lastReportCount) return;
+    lastReportCount = data.reports.length;
+    list.innerHTML = "";
+    data.reports.slice(0, 12).forEach(r => {
+      const li = document.createElement("li");
+      const a = document.createElement("a");
+      a.href = r.url; a.target = "_blank"; a.textContent = r.name;
+      const meta = document.createElement("span");
+      meta.className = "meta"; meta.textContent = r.time + " · " + Math.round(r.size / 1024) + " KB";
+      li.appendChild(a); li.appendChild(meta); list.appendChild(li);
+    });
+    if (!data.reports.length) {
+      list.innerHTML = '<li><span class="hint">还没有报告</span></li>';
+    }
+  } catch (e) { /* 忽略 */ }
+}
+
+// ---------- 事件 ----------
+$("confirmCheck").addEventListener("change", () => {
+  $("startBtn").disabled = !$("confirmCheck").checked;
+});
+
+$("startBtn").addEventListener("click", async () => {
+  if (!$("confirmCheck").checked) return;
+  const mode = document.querySelector('input[name="mode"]:checked').value;
+  const label = mode === "mock" ? "模拟自检" : "真实训练";
+  if (!window.confirm("确认以「" + label + "」模式开始训练？")) return;
+  try {
+    $("startBtn").disabled = true;
+    await api("/api/start", {
+      confirm: true,
+      mode: mode,
+      max_frames: parseInt($("maxFrames").value, 10) || 0,
+      max_episodes: parseInt($("maxEpisodes").value, 10) || 0,
+      device: $("device").value || undefined,
+      update_timestep: parseInt($("updateTimestep").value, 10) || undefined
+    });
+    toast("训练已启动：" + label);
+    lastPhase = "";
+  } catch (err) {
+    toast("启动失败：" + err.message, 6000);
+    $("startBtn").disabled = !$("confirmCheck").checked;
+  }
+});
+
+$("gameBtn").addEventListener("click", async () => {
+  try {
+    toast("正在启动游戏…首次启动可能需要 30–60 秒", 5000);
+    const r = await api("/api/game/start", {});
+    if (r.message) toast(r.message, 4000);
+  } catch (e) {
+    toast("启动失败：" + e.message, 6000);
+  }
+});
+
+$("pauseBtn").addEventListener("click", async () => {  try {
+    const r = await api("/api/pause", {});
+    toast(r.paused ? "已暂停训练" : "已恢复训练");
+  } catch (e) { toast("操作失败：" + e.message); }
+});
+
+$("saveBtn").addEventListener("click", async () => {
+  try { await api("/api/save", {}); toast("已请求立即保存（稍后写入磁盘）"); }
+  catch (e) { toast("保存失败：" + e.message); }
+});
+
+$("stopBtn").addEventListener("click", async () => {
+  if (!window.confirm("确定停止训练吗？会先保存权重与统计。")) return;
+  try { await api("/api/stop", {}); toast("已请求停止，正在保存…"); }
+  catch (e) { toast("停止失败：" + e.message); }
+});
+
+async function setLr(value) {
+  try {
+    const r = await api("/api/lr", { value: value });
+    toast("学习率已设为 " + r.lr.toExponential(2));
+  } catch (e) { toast("设置失败：" + e.message); }
+}
+$("lrApply").addEventListener("click", () => setLr(parseFloat($("lrInput").value)));
+$("lrUp").addEventListener("click", async () => {
+  try { const r = await api("/api/lr", { factor: 1.5 }); toast("学习率 → " + r.lr.toExponential(2)); }
+  catch (e) { toast(e.message); }
+});
+$("lrDown").addEventListener("click", async () => {
+  try { const r = await api("/api/lr", { factor: 1 / 1.5 }); toast("学习率 → " + r.lr.toExponential(2)); }
+  catch (e) { toast(e.message); }
+});
+
+$("tbBtn").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/tensorboard", {});
+    window.open(r.url, "_blank");
+  } catch (e) { toast("TensorBoard 启动失败：" + e.message); }
+});
+
+async function generateReport() {
+  try {
+    toast("正在生成报告…");
+    const r = await api("/api/report", {});
+    toast("报告已生成，正在打开", 4000);
+    window.open(r.url, "_blank");
+    lastReportCount = -1;
+    refreshReports();
+  } catch (e) { toast("生成失败：" + e.message, 6000); }
+}
+$("reportBtn").addEventListener("click", generateReport);
+$("reportBtn2").addEventListener("click", generateReport);
+
+window.addEventListener("resize", () => { poll(); });
+
+(async function init() {
+  await poll();
+  await refreshReports();
+  pollTimer = setInterval(poll, 1000);
+  setInterval(refreshReports, 4000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# 虚拟环境与运行产物（体积大 / 与本机绑定）
+venv/
+checkpoints/
+logs/
+runs/
+assets/history/
+
+# 第三方二进制（按 tools/README.md 重新下载）
+tools/*.zip
+tools/*.exe
+tools/mod/*.dll
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 报告（可重新生成）
+报告/

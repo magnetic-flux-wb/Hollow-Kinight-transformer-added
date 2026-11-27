@@ -1,0 +1,29 @@
+{
+  "episodes": 300,
+  "run_episodes": 300,
+  "valid_episodes": 300,
+  "total_valid_episodes": 300,
+  "invalid_episodes": 16,
+  "invalid_reasons": {
+    "negative_hp": 16
+  },
+  "max_episodes": 300,
+  "wins": 1,
+  "losses": 217,
+  "timeouts": 82,
+  "win_rate": 0.0033,
+  "valid_win_rate": 0.0033,
+  "decisive_win_rate": 0.0046,
+  "dropped_episodes": 0,
+  "frames": 171549,
+  "valid_frames": 171549,
+  "seen_frames": 861803,
+  "steps": 861803,
+  "elapsed_s": 6709.08,
+  "fps": 128.45,
+  "best_mean_reward": 361.1636,
+  "device": "cpu",
+  "tensorboard_dir": "E:\\备份\\人工智能实践\\2.0\\Hollow-Knight-Neural-Network-main\\Hollow-Knight-Neural-Network-main\\wb\\runs\\tb\\20261126_191335",
+  "tb_url": "http://127.0.0.1:6006",
+  "mock": false
+}
