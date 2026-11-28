@@ -139,7 +139,7 @@ def act(model, stacked, device, deterministic):
 
 
 def evaluate_checkpoint(model, input_dim, cfg, args, device, pipe, gamepad, mock_env):
-    from Python.Src.Data.DataHandler import DataHandler
+    from hk_rl.obs import WindowBuilder, actions_to_vector, build_obs_spec
 
     val_cfg = cfg.get("validation", {})
     session = BattleSession(
@@ -155,8 +155,15 @@ def evaluate_checkpoint(model, input_dim, cfg, args, device, pipe, gamepad, mock
             fixed_dt=float(val_cfg.get("fixed_dt", 0.02)),
         )
     )
-    num_frames = int(cfg["env"]["num_frames"])
-    frame_stack: list[np.ndarray] = []
+    obs_spec = build_obs_spec(cfg)
+    if obs_spec.flat_dim != input_dim:
+        raise SystemExit(
+            f"❌ 观测维度 {obs_spec.flat_dim}（{obs_spec.describe()}）"
+            f"与 checkpoint 输入维度 {input_dim} 不一致；"
+            "请确认 checkpoint 与当前 config"
+            "（boss_state_amount / model.window / obs.use_cooldowns）匹配。"
+        )
+    windows = WindowBuilder(obs_spec)
     results = []
     attempts = 0
     invalid = 0
@@ -164,8 +171,8 @@ def evaluate_checkpoint(model, input_dim, cfg, args, device, pipe, gamepad, mock
     started_at = time.time()
 
     def reset():
-        nonlocal frame_stack, last_actions
-        frame_stack = []
+        nonlocal last_actions
+        windows.reset()
         last_actions = []
 
     while len(results) < args.episodes and attempts < args.max_attempts:
@@ -213,22 +220,10 @@ def evaluate_checkpoint(model, input_dim, cfg, args, device, pipe, gamepad, mock
             reset()
             continue
 
-        data = DataHandler.treat_data(state)
-        dim = int(DataHandler.stored_size(data) * num_frames)
-        if dim != input_dim:
-            raise SystemExit(
-                f"❌ 观测维度 {dim} 与 checkpoint 输入维度 {input_dim} 不一致；"
-                "请确认 checkpoint 与当前 config（boss_state_amount/num_frames）匹配。"
-            )
-
-        if len(frame_stack) == 0:
-            frame_stack = [data] * num_frames
-        else:
-            frame_stack.append(data)
-            if len(frame_stack) > num_frames:
-                frame_stack = frame_stack[-num_frames:]
-
-        stacked = np.concatenate(frame_stack).astype(np.float32, copy=False)
+        win = windows.push(
+            state, prev_action=actions_to_vector(last_actions, obs_spec.n_actions)
+        )
+        stacked = win.flat
         active = act(model, stacked, device, args.deterministic)
         gamepad.update_gamepad(active)
         last_actions = active

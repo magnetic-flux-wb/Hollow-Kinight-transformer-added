@@ -135,9 +135,25 @@ def check_project(cfg: dict) -> int | None:
             "bossHp": 800, "bossMaxHp": 800, "bossState": 0,
             "bossStateAmount": amount, "bossScene": int(cfg["env"]["boss_scene_hash"]),
         }
-        features = DataHandler.treat_data(sample).size
-        input_dim = features * int(cfg["env"]["num_frames"])
-        add(OK, "特征维度", f"bossStateAmount={amount} -> 每帧 {features} 维 -> 输入 {input_dim} 维")
+        from hk_rl.obs import build_obs_spec
+
+        legacy = int(DataHandler.treat_data(sample).size)
+        if legacy != 15 + amount:
+            add(
+                WARN,
+                "上游特征维度",
+                f"DataHandler 输出 {legacy} 维，期望 {15 + amount} 维",
+                ["检查 Python/Src/Data/DataHandler.py 的 treat_data 是否被改动"],
+            )
+        spec = build_obs_spec(cfg)
+        input_dim = spec.flat_dim
+        add(OK, "观测规格", spec.describe())
+        add(
+            OK,
+            "特征维度",
+            f"bossStateAmount={amount} -> 每帧 {spec.frame_dim} 维 "
+            f"x 窗口 {spec.window} -> 输入 {input_dim} 维",
+        )
 
         weights = sorted(Path(cfg["paths"]["checkpoint_dir"]).glob("*.pth"))
         if not weights:
@@ -155,7 +171,8 @@ def check_project(cfg: dict) -> int | None:
                     "权重兼容性",
                     f"{weights[0].name} 需要 {expected} 维，当前配置产生 {input_dim} 维",
                     [
-                        "修改 config.toml 的 [env].boss_state_amount（每帧特征 = 15 + 该值）",
+                        "修改 config.toml 的 [env].boss_state_amount（每帧特征 = 15 + 该值）、"
+                        "[model].window，或 [obs].use_cooldowns / [obs].derived_timers",
                         "或用 python runtime/train.py --fresh 从头训练",
                     ],
                 )

@@ -29,90 +29,83 @@ class DataHandler:
 
     @staticmethod
     def treat_data(data: dict) -> np.ndarray:
+        """把一帧原始 state 转成固定 92 维特征。
+
+        P1 改动：字段顺序显式写死。原来是遍历 data.items()，靠 dict 的插入顺序
+        隐式定义向量顺序——管道一旦增减字段，特征就会静默错位。输出与改动前
+        逐位一致：
+            [4 维相对位置/速度][2 维玩家速度][3 维资源][6 维布尔][77 维 bossState one-hot]
+
+        P2 起，冷却/计时器等新字段由 wb/runtime/hk_rl/features.py 负责接入，
+        这里保持上游语义不变，使 Python/main.py 与旧 checkpoint 仍然可用。
+        """
         if not data:
             return np.array([], dtype=float)
 
-        result = []
+        result: list[float] = []
 
-        # relative position
+        # --- 相对位置 -------------------------------------------------------
         pos_player = np.array([data.get('px', 0.0), data.get('py', 0.0)])
         pos_boss = np.array([data.get('bx', 0.0), data.get('by', 0.0)])
-
         pos_delta = pos_boss - pos_player
 
         range_x = MAX_POSITION_X - MIN_POSITION_X
         range_y = MAX_POSITION_Y - MIN_POSITION_Y
 
-        pos_delta_norm = pos_delta / np.array([range_x, range_y])
-        pos_delta_norm = np.clip(pos_delta_norm, -1, 1)
-
-        #pos_delta_norm = 1 / (np.abs(pos_delta / 10) + 1)
-
-        #pos_delta_norm = pos_delta_norm * np.sign(pos_delta)
+        pos_delta_norm = np.clip(pos_delta / np.array([range_x, range_y]), -1, 1)
 
         result.append(float(pos_delta_norm[0]))  # deltaX
         result.append(float(pos_delta_norm[1]))  # deltaY
 
-        # relative velocity
+        # --- 相对速度 -------------------------------------------------------
         velocity_player = np.array([data.get('pvx', 0.0), data.get('pvy', 0.0)])
         velocity_boss = np.array([data.get('bvx', 0.0), data.get('bvy', 0.0)])
-
         velocity_delta = velocity_boss - velocity_player
 
-        result.append(float(velocity_delta[0]) / (MAX_BOSS_VELOCITY_X + MAX_PLAYER_VELOCITY_X)) # velocity deltaX
-        result.append(float(velocity_delta[1]) / (MAX_BOSS_VELOCITY_Y + MAX_PLAYER_VELOCITY_Y)) # velocity deltaY
+        result.append(float(velocity_delta[0]) / (MAX_BOSS_VELOCITY_X + MAX_PLAYER_VELOCITY_X))
+        result.append(float(velocity_delta[1]) / (MAX_BOSS_VELOCITY_Y + MAX_PLAYER_VELOCITY_Y))
 
-        for key, value in data.items():
+        # --- 玩家速度 -------------------------------------------------------
+        result.append(_normalized(data, 'pvx', MAX_PLAYER_VELOCITY_X))
+        result.append(_normalized(data, 'pvy', MAX_PLAYER_VELOCITY_Y))
 
-            # if it is a boolean
-            if isinstance(value, bool):
-                result.append(1.0 if value else 0.0) # transform it in 0 or 1
-                continue
+        # --- 资源 -----------------------------------------------------------
+        result.append(_ratio(data, 'hp', data.get('maxHp', 1)))
+        result.append(_ratio(data, 'soul', data.get('maxSoul', 1)))
 
-            # one-hot for bossState
-            elif key == 'bossState':
-                one_hot = [0.0] * data['bossStateAmount']
+        # --- 布尔标志（顺序必须与改动前一致：在 bossHp 之前）----------------
+        for key in ('facingRight', 'onGround', 'jumping', 'dashing', 'invulnerable', 'isAttacking'):
+            result.append(1.0 if data.get(key) else 0.0)
 
-                if value is not None and 0 <= int(value) < data['bossStateAmount']:
-                    one_hot[int(value)] = 1.0
+        # --- Boss 血量 ------------------------------------------------------
+        result.append(_ratio(data, 'bossHp', data.get('bossMaxHp', 1)))
 
-                # adding it to the list
-                result.extend(one_hot)
-                continue
-
-            else:
-                if value is None: # if the value is null
-                    result.append(-1.0) # null flag (-1)
-                    continue
-                else:
-                    if key in ['maxHp', 'maxSoul', 'bossMaxHp', 'bossStateAmount', 'px', 'py', 'bx', 'by', 'bossScene', 'bvx', 'bvy', 'bossScene', 'bossState']:
-                        continue
-
-                    match key:
-                        case 'pvx':
-                            result.append(float(value / MAX_PLAYER_VELOCITY_X))
-                            continue
-                        case 'pvy':
-                            result.append(float(value / MAX_PLAYER_VELOCITY_Y))
-                            continue
-                        #case 'bvx':
-                            #result.append(float(value / MAX_BOSS_VELOCITY_X))
-                            #continue
-                        #case 'bvy':
-                            #result.append(float(value / MAX_BOSS_VELOCITY_Y))
-                            #continue
-                        case 'hp':
-                            max_hp = data.get('maxHp', 1)
-                            result.append(float(value / max_hp) if max_hp > 0 else 0.0)
-                            continue
-                        case 'soul':
-                            max_soul = data.get('maxSoul', 1)
-                            result.append(float(value / max_soul) if max_soul > 0 else 0.0)
-                            continue
-                        case 'bossHp':
-                            max_boss_hp = data.get('bossMaxHp', 1)
-                            result.append(float(value / max_boss_hp) if max_boss_hp > 0 else 0.0)
-                            continue
-                    result.append(float(value))
+        # --- bossState one-hot ----------------------------------------------
+        amount = int(data.get('bossStateAmount') or 0)
+        one_hot = [0.0] * amount
+        boss_state = data.get('bossState')
+        if boss_state is not None and 0 <= int(boss_state) < amount:
+            one_hot[int(boss_state)] = 1.0
+        result.extend(one_hot)
 
         return np.array(result, dtype=float)
+
+
+def _normalized(data: dict, key: str, scale: float) -> float:
+    """按固定上限归一化；None 沿用上游的 -1.0 空值标志。"""
+    value = data.get(key)
+    if value is None:
+        return -1.0
+    return float(value / scale) if scale else 0.0
+
+
+def _ratio(data: dict, key: str, maximum) -> float:
+    """按自身上限归一化；None 沿用上游的 -1.0 空值标志。"""
+    value = data.get(key)
+    if value is None:
+        return -1.0
+    try:
+        maximum = float(maximum)
+    except (TypeError, ValueError):
+        maximum = 1.0
+    return float(value / maximum) if maximum > 0 else 0.0

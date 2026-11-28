@@ -111,6 +111,27 @@ open_browser = true
 # 报告输出目录（相对于 wb/）
 output_dir = "报告"
 
+# ============================================================
+# 模型与观测（P1：先保持 MLP + 4 帧，验证重构无副作用）
+# 换 Transformer 的完整设计见方案文档 §4；P3 才实现 arch="transformer"
+# ============================================================
+[model]
+# mlp：上游 ActorCritic（当前唯一已实现的架构）
+arch = "mlp"
+# 滑动窗口帧数 K；0 或未填时回落到 [env].num_frames
+window = 4
+n_actions = 9
+
+[obs]
+# 把 ClientPipe 已解出、但上游 DataHandler 丢弃的 9 维冷却/计时器接入观测
+# （dashCooldown / shadowDashCoolDown / attackRecoveryTime / attackCooldownTime /
+#   canCast / focusing / casting / falling / doubleJumping）
+# 开启后每帧从 92 维变成 101 维，旧 checkpoint（368 维）无法加载，必须 --fresh 重训
+use_cooldowns = false
+# 派生时序量（bossStateAge / 距上次受伤 / 距上次出刀 / 本帧受伤，共 4 维）
+# 同样会改变输入维度，需重训；配合 Transformer 使用
+derived_timers = false
+
 # 无游戏自检用的模拟对局参数（python runtime/train.py --mock）
 [mock]
 frames = 2400

@@ -192,14 +192,15 @@ def build_agent(cfg, input_dim: int, device: torch.device, *, fresh: bool):
 def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TBLogger, logger) -> dict:
     from collections import Counter
 
-    from Python.Src.Data.DataHandler import DataHandler
     from Python.Src.Data.RolloutBuffer import RolloutBuffer
     from Python.Src.Utils.FileUtilities import FileUtilities
     from Python.Src.Utils.NeuralNetUtilities import NeuralNetUtilities
     from Python.Src.Utils.StatsUtilities import StatsUtilities
     from hk_rl.episode import BattleSession, ValidationConfig
+    from hk_rl.obs import WindowBuilder, build_obs_spec
 
-    num_frames = int(cfg["env"]["num_frames"])
+    obs_spec = build_obs_spec(cfg)
+    num_frames = obs_spec.window
     boss_hash = int(cfg["env"]["boss_scene_hash"])
     boss_state_amount = int(cfg["env"]["boss_state_amount"])
     train_cfg = cfg["train"]
@@ -232,7 +233,7 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
         )
     )
 
-    frame_stack = deque(maxlen=num_frames)
+    windows = WindowBuilder(obs_spec)
     rollout = RolloutBuffer()
     pending = RolloutBuffer()
 
@@ -283,6 +284,7 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
     logger.info(f"项目根目录 : {cfg['project_root']}")
     logger.info(f"配置       : {cfg['_config_path']}")
     logger.info(f"权重目录   : {cfg['paths']['checkpoint_dir']}")
+    logger.info(f"观测规格   : {obs_spec.describe()}")
     logger.info(f"日志       : {logger.path}")
     logger.info(f"TensorBoard: {tb.run_dir}")
     logger.info("=" * 70)
@@ -349,7 +351,7 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
         prev_state = prev_data = None
         last_action = last_log_prob = last_value = None
         last_active_actions = []
-        frame_stack.clear()
+        windows.reset()
         action_counts = [0] * 9
         episode_frames = 0
         total_reward = 0.0
@@ -700,8 +702,6 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
                 control.update(frames=valid_frames, episode=episodes)
                 continue
 
-            data = DataHandler.treat_data(state)
-
             if model is None:
                 if int(state.get("bossScene") or 0) != boss_hash:
                     continue
@@ -714,7 +714,7 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
                         "   当前场景不是预期的 Hornet Protector，或游戏版本/换 BOSS 导致状态数变化。\n"
                         "   请确认进入 GG_Hornet_1；如确实换了 BOSS，请修改 [env].boss_state_amount 或 --fresh。"
                     )
-                input_dim = int(DataHandler.stored_size(data) * num_frames)
+                input_dim = obs_spec.flat_dim
                 model, trainer, loaded = build_agent(cfg, input_dim, device, fresh=args.fresh)
                 logger.info(
                     f"网络就绪：input_dim={input_dim} 输出=9 设备={device} "
@@ -752,13 +752,8 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
                 continue
 
             # 4) 正常战斗帧：构建帧栈、推理、发手柄
-            if len(frame_stack) == 0:
-                for _ in range(num_frames):
-                    frame_stack.append(data)
-            else:
-                frame_stack.append(data)
-
-            stacked = np.concatenate(frame_stack).astype(np.float32, copy=False)
+            win = windows.push(state, prev_action=last_action)
+            stacked = win.flat
             state_tensor = torch.as_tensor(stacked, device=device).unsqueeze(0)
 
             with torch.no_grad():
