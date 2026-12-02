@@ -1,0 +1,184 @@
+{
+  "timestamp": "20261128_223710",
+  "holds": [
+    14,
+    18,
+    20,
+    24,
+    30,
+    40
+  ],
+  "trials": 3,
+  "samples": [
+    {
+      "hold": 14,
+      "height": 4.1888,
+      "base_py": 6.4081,
+      "peak_py": 10.597,
+      "release_pvy": 12.858,
+      "air_frames": 22,
+      "landed": true
+    },
+    {
+      "hold": 14,
+      "height": 4.1946,
+      "base_py": 6.4081,
+      "peak_py": 10.6028,
+      "release_pvy": 12.858,
+      "air_frames": 22,
+      "landed": true
+    },
+    {
+      "hold": 14,
+      "height": 4.1894,
+      "base_py": 6.4081,
+      "peak_py": 10.5976,
+      "release_pvy": 12.858,
+      "air_frames": 22,
+      "landed": true
+    },
+    {
+      "hold": 18,
+      "height": 4.9534,
+      "base_py": 6.4081,
+      "peak_py": 11.3616,
+      "release_pvy": 9.066,
+      "air_frames": 24,
+      "landed": true
+    },
+    {
+      "hold": 18,
+      "height": 4.9551,
+      "base_py": 6.4081,
+      "peak_py": 11.3632,
+      "release_pvy": 9.066,
+      "air_frames": 24,
+      "landed": true
+    },
+    {
+      "hold": 18,
+      "height": 4.953,
+      "base_py": 6.4081,
+      "peak_py": 11.3611,
+      "release_pvy": 9.066,
+      "air_frames": 24,
+      "landed": true
+    },
+    {
+      "hold": 20,
+      "height": 5.2209,
+      "base_py": 6.4081,
+      "peak_py": 11.629,
+      "release_pvy": 7.17,
+      "air_frames": 25,
+      "landed": true
+    },
+    {
+      "hold": 20,
+      "height": 5.2214,
+      "base_py": 6.4081,
+      "peak_py": 11.6296,
+      "release_pvy": 7.17,
+      "air_frames": 25,
+      "landed": true
+    },
+    {
+      "hold": 20,
+      "height": 5.2228,
+      "base_py": 6.4081,
+      "peak_py": 11.6309,
+      "release_pvy": 7.17,
+      "air_frames": 25,
+      "landed": true
+    },
+    {
+      "hold": 24,
+      "height": 5.5436,
+      "base_py": 6.4081,
+      "peak_py": 11.9517,
+      "release_pvy": 3.378,
+      "air_frames": 25,
+      "landed": true
+    },
+    {
+      "hold": 24,
+      "height": 5.4969,
+      "base_py": 6.4081,
+      "peak_py": 11.905,
+      "release_pvy": 4.326,
+      "air_frames": 25,
+      "landed": true
+    },
+    {
+      "hold": 24,
+      "height": 5.5416,
+      "base_py": 6.4081,
+      "peak_py": 11.9498,
+      "release_pvy": 3.378,
+      "air_frames": 25,
+      "landed": true
+    },
+    {
+      "hold": 30,
+      "height": 5.4468,
+      "base_py": 6.4081,
+      "peak_py": 11.855,
+      "release_pvy": -2.31,
+      "air_frames": 22,
+      "landed": true
+    },
+    {
+      "hold": 30,
+      "height": 5.4483,
+      "base_py": 6.4081,
+      "peak_py": 11.8565,
+      "release_pvy": -2.31,
+      "air_frames": 22,
+      "landed": true
+    },
+    {
+      "hold": 30,
+      "height": 5.5084,
+      "base_py": 6.4081,
+      "peak_py": 11.9165,
+      "release_pvy": -1.362,
+      "air_frames": 23,
+      "landed": true
+    },
+    {
+      "hold": 40,
+      "height": 3.752,
+      "base_py": 6.4081,
+      "peak_py": 10.1601,
+      "release_pvy": -11.79,
+      "air_frames": 12,
+      "landed": true
+    },
+    {
+      "hold": 40,
+      "height": 3.7516,
+      "base_py": 6.4081,
+      "peak_py": 10.1597,
+      "release_pvy": -11.79,
+      "air_frames": 12,
+      "landed": true
+    },
+    {
+      "hold": 40,
+      "height": 3.7496,
+      "base_py": 6.4081,
+      "peak_py": 10.1577,
+      "release_pvy": -11.79,
+      "air_frames": 12,
+      "landed": true
+    }
+  ],
+  "mean_by_hold": {
+    "14": 4.1909,
+    "18": 4.9538,
+    "20": 5.2217,
+    "24": 5.5274,
+    "30": 5.4678,
+    "40": 3.7511
+  }
+}

@@ -148,6 +148,11 @@ class ConsoleState:
 
     def build_argv(self, opts: dict) -> list[str]:
         argv = ["--no-console"]
+        # 把自己启动时用的配置透传给 train.py；否则 train.main() 会退回默认
+        # wb/config.toml，导致「用 --config 启动控制台却跑了另一套配置」。
+        config_path = self.cfg.get("_config_path")
+        if config_path:
+            argv += ["--config", str(config_path)]
         if opts.get("mode") == "mock":
             argv.append("--mock")
         max_frames = int(opts.get("max_frames") or 0)
@@ -198,6 +203,8 @@ class ConsoleState:
         snap = self.control.snapshot()
         payload = {"phase": self.phase(), "now": time.time(), "report_dir": str(self.report_dir)}
         payload["app"] = CONSOLE_APP
+        payload["arch"] = str((self.cfg.get("model") or {}).get("arch", "mlp"))
+        payload["config_path"] = str(self.cfg.get("_config_path", ""))
         payload["version"] = CONSOLE_VERSION
         for field in STATUS_FIELDS:
             payload[field] = snap.get(field)

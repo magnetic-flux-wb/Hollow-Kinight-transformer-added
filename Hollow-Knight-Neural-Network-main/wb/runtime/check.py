@@ -146,7 +146,9 @@ def check_project(cfg: dict) -> int | None:
                 ["检查 Python/Src/Data/DataHandler.py 的 treat_data 是否被改动"],
             )
         spec = build_obs_spec(cfg)
-        input_dim = spec.flat_dim
+        arch = str((cfg.get("model") or {}).get("arch", "mlp")).lower()
+        extra_obs = 4 if arch == "macro" else 0
+        input_dim = spec.flat_dim + extra_obs
         add(OK, "观测规格", spec.describe())
         add(
             OK,

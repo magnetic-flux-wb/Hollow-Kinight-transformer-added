@@ -1,0 +1,163 @@
+# ============================================================
+# 宏动作空间实验配置（7 头分类动作 + 解码器）
+# 与 config.toml 的差别：arch / warm_start / 产物目录
+# 用法（wb 下）：venv\Scripts\python.exe runtime/train.py --config config.macro.toml
+# 回滚：直接用 config.toml 即可，旧的 mlp 路径完全不受影响
+# ============================================================
+
+# ============================================================
+# Hollow Knight RL 训练环境配置
+# 所有相对路径均相对于本文件所在目录（wb/）
+# 修改后无需改动原项目任何文件
+# ============================================================
+
+[paths]
+# 原项目根目录（包含 Python/ 与 C#/ 的那一层）
+project_root = ".."
+# 本环境自己的产物目录（权重 / 统计 / 曲线 / 日志）
+checkpoint_dir = "checkpoints_macro/weights"
+stats_dir = "checkpoints_macro/statistic"
+assets_dir = "assets_macro"
+log_dir = "logs"
+
+[env]
+# 与 C# DataExtractorMod 中 NamedPipeServerStream("HK_RL_Pipe") 对应
+pipe_name = "HK_RL_Pipe"
+# Hall of Gods 中 Hornet Protector 场景名 "GG_Hornet_1" 的 C# GetHashCode()
+boss_scene_hash = 423158243
+# 帧堆叠数量（上游 main.py 中 NUM_FRAMES）
+num_frames = 4
+# 每帧特征数 = 15 + boss_state_amount；预训练权重要求 77 -> 92 维/帧 -> 368 维输入
+# 该值由游戏内 "Control" FSM 的状态数量决定，换 BOSS 或换游戏版本时需要重新确认
+boss_state_amount = 77
+
+[game]
+path = "D:/SteamLibrary/steamapps/common/Hollow Knight"
+exe = "hollow_knight.exe"
+# 相对游戏目录
+plugin_dll = "BepInEx/plugins/DataExtractor.dll"
+# 训练用 mod 构建：3 倍速 + 目标 boss 房（GG_Hornet_1）自动重开。
+# 普通 DataExtractor.dll 只发数据、不会重开，装上它会导致胜利后留在诸神堂。
+plugin_build = "DataExtractor_3x_restart.dll"
+# 网页控制台“启动游戏”按钮使用的 Steam AppID（Hollow Knight = 367520）
+steam_appid = 367520
+
+[train]
+# 上游 main.py 里 is_training 恒为 False（只推理不训练），本环境默认开启训练
+enabled = true
+# 0 表示不限帧数；但训练仍会在达到 default_episodes 局数后停止
+total_frames = 0
+# 单次训练的默认局数：命令行 --max-episodes 为 0/未指定、或网页里填 0 时使用该值
+default_episodes = 300
+# 每多少帧落盘一次（上游 SAVE_INTERVAL）
+save_interval = 90000
+# 每多少个 episode 画一次训练曲线
+plot_interval = 25
+# 每多少个 episode 保存一次统计文件
+stats_interval = 25
+# 每多少帧执行一次 PPO 更新（上游 UPDATE_TIMESTEP）
+update_timestep = 4096
+# cpu / cuda / auto；该网络非常小，CPU 反而常常更快、更稳
+device = "cpu"
+# 首次运行时从原项目 Python/Checkpoints 复制预训练权重与统计
+seed_from_project = true
+# 随机种子（仅影响新增的初始化，不影响已加载的权重）
+seed = 2024
+
+# Phase 0：有效局判定（不改变动作/奖励/观测）
+[validation]
+enabled = true
+# 一局至少多少个决策才算有效（20 ms/决策时 200 步 = 4 s 游戏时间）
+min_episode_steps = 200
+# 连续多少帧「满血 + 满 Boss 血」才确认新局
+start_confirm_frames = 10
+# 上一局结束后至少等多少帧才允许开始下一局
+reload_gap_frames = 30
+# 单局上限；超时记 timeout，不进入 PPO
+max_episode_steps = 3000
+# 是否要求 hp == maxHp 且 bossHp == bossMaxHp 才算新局
+require_full_hp = true
+# 每个 FixedUpdate 对应的游戏时间（用于 time_to_kill / game_time_s）
+fixed_dt = 0.02
+
+[eval]
+# 独立评估：默认 20 个有效局；最多尝试 40 局
+episodes = 20
+max_attempts = 40
+deterministic = true
+
+[ppo]
+lr = 0.0003
+gamma = 0.99
+lam = 0.95
+k_epochs = 8
+eps_clip = 0.2
+mini_batch_size = 64
+
+[console]
+# 交互式控制台（rich 仪表盘 + 键盘热键）；只在真正的终端里生效，重定向/后台自动关闭
+enabled = true
+refresh_hz = 4
+
+[tensorboard]
+enabled = true
+# 相对于 wb/；每个 run 一个子目录
+logdir = "runs/tb"
+port = 6006
+# 启动训练时自动拉起 TensorBoard 服务（控制台按 t 也会拉起）
+autostart = true
+open_browser = false
+
+[web]
+# 网页控制台：打开页面不会自动训练，需在页面里勾选确认
+host = "127.0.0.1"
+port = 8000
+open_browser = true
+
+[report]
+# 报告输出目录（相对于 wb/）
+output_dir = "报告"
+
+# ============================================================
+# 模型与观测（P1：先保持 MLP + 4 帧，验证重构无副作用）
+# 换 Transformer 的完整设计见方案文档 §4；P3 才实现 arch="transformer"
+# ============================================================
+[model]
+# mlp：上游 ActorCritic（当前唯一已实现的架构）
+arch = "macro"
+# 滑动窗口帧数 K；0 或未填时回落到 [env].num_frames
+window = 4
+n_actions = 9
+warm_start = "checkpoints/weights/HK_Model.pth"
+
+[obs]
+# 把 ClientPipe 已解出、但上游 DataHandler 丢弃的 9 维冷却/计时器接入观测
+# （dashCooldown / shadowDashCoolDown / attackRecoveryTime / attackCooldownTime /
+#   canCast / focusing / casting / falling / doubleJumping）
+# 开启后每帧从 92 维变成 101 维，旧 checkpoint（368 维）无法加载，必须 --fresh 重训
+use_cooldowns = false
+# 派生时序量（bossStateAge / 距上次受伤 / 距上次出刀 / 本帧受伤，共 4 维）
+# 同样会改变输入维度，需重训；配合 Transformer 使用
+derived_timers = false
+
+# 无游戏自检用的模拟对局参数（python runtime/train.py --mock）
+[mock]
+frames = 2400
+hz = 240.0
+seed = 7
+boss_hp = 220
+max_steps = 900
+
+# ============================================================
+# 宏动作空间（arch = "macro" 时生效）
+# ============================================================
+[actions]
+# 蓄力斩/旋风斩：从按下到松手的总帧数。
+# 初斩约 14 帧 + 无「骨钉大师的荣耀」蓄力约 68 帧 = 82，取 100 保守覆盖
+charge_frames = 100
+# 治疗需要按住 B 的帧数（约 0.9 s）
+heal_frames = 45
+# 单帧脉冲长度
+pulse_frames = 1
+# 冲刺冷却时，冲刺斩退化为普通挥刀
+dash_slash_fallback_to_slash = true

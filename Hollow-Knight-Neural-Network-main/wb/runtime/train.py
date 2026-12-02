@@ -48,6 +48,9 @@ from hk_rl.tb import TBLogger, ensure_server, open_browser  # noqa: E402
 
 ACTION_NAMES = ["Idle", "Up", "Down", "Left", "Right", "Jump", "Dash", "Attack", "Cast"]
 
+#: 超时惩罚。超过 max_episode_steps 仍未分出胜负，说明在站桩/拖延。
+TIMEOUT_PENALTY = -200.0
+
 
 # --------------------------------------------------------------------------- 工具
 class RunLogger:
@@ -158,7 +161,21 @@ def connect_pipe(pipe_name: str, timeout: float | None):
             time.sleep(0.5)
 
 
+def dash_ready(state: dict) -> bool:
+    """冲刺是否可用（dashCooldown 为 0 或缺失时视为可用）。"""
+    try:
+        return float(state.get("dashCooldown") or 0.0) <= 0.0
+    except (TypeError, ValueError):
+        return True
+
+
 def build_agent(cfg, input_dim: int, device: torch.device, *, fresh: bool):
+    arch = str((cfg.get("model") or {}).get("arch", "mlp")).lower()
+    if arch == "macro":
+        from hk_rl.macro_agent import build_macro_agent
+
+        return build_macro_agent(cfg, input_dim, device, fresh=fresh)
+
     from Python.Src.Models.ActorCritic import ActorCritic
     from Python.Src.Utils.NeuralNetUtilities import NeuralNetUtilities
     from hk_rl.ppo import PPOTrainer
@@ -173,6 +190,7 @@ def build_agent(cfg, input_dim: int, device: torch.device, *, fresh: bool):
         eps_clip=float(ppo["eps_clip"]),
         mini_batch_size=int(ppo["mini_batch_size"]),
         device=device,
+        ent_coef=float(ppo.get("ent_coef", 0.01)),
     )
     if fresh:
         return model, trainer, False
@@ -201,6 +219,25 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
 
     obs_spec = build_obs_spec(cfg)
     num_frames = obs_spec.window
+
+    # 宏动作空间：多一个解码器，观测末尾追加它的 4 维状态
+    arch = str((cfg.get("model") or {}).get("arch", "mlp")).lower()
+    decoder = None
+    if arch == "macro":
+        from hk_rl.actions import HEAD_SIZES, ActionConfig, MacroDecoder
+
+        actions_cfg = cfg.get("actions", {}) or {}
+        decoder = MacroDecoder(
+            ActionConfig(
+                charge_frames=int(actions_cfg.get("charge_frames", 100)),
+                heal_frames=int(actions_cfg.get("heal_frames", 45)),
+                pulse_frames=int(actions_cfg.get("pulse_frames", 1)),
+                dash_slash_fallback_to_slash=bool(
+                    actions_cfg.get("dash_slash_fallback_to_slash", True)
+                ),
+            )
+        )
+    extra_obs = decoder.n_observation_features if decoder is not None else 0
     boss_hash = int(cfg["env"]["boss_scene_hash"])
     boss_state_amount = int(cfg["env"]["boss_state_amount"])
     train_cfg = cfg["train"]
@@ -238,6 +275,16 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
     pending = RolloutBuffer()
 
     episodes, reward_stack, episode_stats, mean_stats, best_mean_reward = FileUtilities.load_file()
+    # 最佳胜率要跨轮次持久化：否则新一轮的 best 会覆盖上一轮更好的权重
+    best_win_file = Path(cfg["paths"]["stats_dir"]) / "best_win_rate.json"
+    best_win_rate = 0.0
+    if best_win_file.is_file():
+        try:
+            best_win_rate = float(json.loads(best_win_file.read_text(encoding="utf-8")).get("win_rate", 0.0))
+            print(f"💾 历史最佳胜率 {best_win_rate:.1%}（来自 {best_win_file.name}）")
+        except Exception:
+            best_win_rate = 0.0
+    stop_early = False
     if not hasattr(reward_stack, "maxlen"):
         reward_stack = deque(list(reward_stack), maxlen=100)
 
@@ -248,6 +295,7 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
 
     model = trainer = None
     prev_state = prev_data = None
+    prev_mask = None
     last_action = last_log_prob = last_value = None
     last_active_actions: list[int] = []
     total_reward = 0.0
@@ -345,13 +393,16 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
 
     def reset_runtime_state() -> None:
         """清空本局运行态（pending/帧栈/prev），用于开局/重载/结束/暂停。"""
-        nonlocal prev_state, prev_data, last_action, last_log_prob, last_value, last_active_actions
+        nonlocal prev_state, prev_data, prev_mask, last_action, last_log_prob, last_value, last_active_actions
         nonlocal action_counts, episode_frames, total_reward
         pending.clear()
         prev_state = prev_data = None
+        prev_mask = None
         last_action = last_log_prob = last_value = None
         last_active_actions = []
         windows.reset()
+        if decoder is not None:
+            decoder.reset()
         action_counts = [0] * 9
         episode_frames = 0
         total_reward = 0.0
@@ -359,7 +410,7 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
     def finish_episode(result, state) -> None:
         """一局结束：有效局并入 rollout，无效局丢弃。"""
         nonlocal episodes, invalid_episodes, wins, losses, timeouts
-        nonlocal valid_frames, best_mean_reward, action_fractions
+        nonlocal valid_frames, best_mean_reward, best_win_rate, action_fractions, stop_early
         nonlocal total_reward, episode_frames, action_counts, prev_state, prev_data
         nonlocal last_action, last_log_prob, last_value, last_active_actions
 
@@ -421,11 +472,34 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
 
             episode_stats.append(episodes)
             mean_stats.append(mean_reward)
-            if len(valid_rewards) == valid_rewards.maxlen and mean_reward > best_mean_reward:
-                best_mean_reward = mean_reward
+            # 最佳权重按**胜率**保存：原先按平均奖励，而奖励被伤害量主导，
+            # 实测 86% 胜率那一段在第 162 局（胜率已跌到 8%）才被保存，好策略被覆盖丢失。
+            if len(valid_outcomes) == valid_outcomes.maxlen and win_rate_100 > best_win_rate:
+                best_win_rate = win_rate_100
                 NeuralNetUtilities.save_model(model, trainer.optimizer, file_name="HK_Model_best.pth")
-                tb.scalar("Reward/best", best_mean_reward, episodes)
-                logger.info(f"🏆 新的最佳有效平均奖励：{mean_reward:.2f}")
+                try:
+                    best_win_file.write_text(
+                        json.dumps({"win_rate": best_win_rate, "episode": episodes}, ensure_ascii=False),
+                        encoding="utf-8",
+                    )
+                except Exception:
+                    pass
+                tb.scalar("Win/best", best_win_rate, episodes)
+                logger.info(
+                    f"🏆 新的最佳胜率：{best_win_rate:.1%}（局 {episodes}，均值奖励 {mean_reward:.1f}）"
+                )
+            elif (
+                len(valid_outcomes) == valid_outcomes.maxlen
+                and best_win_rate > 0
+                and win_rate_100 < best_win_rate - 0.10
+            ):
+                # 胜率早停：熵漂移导致的缓慢退化，靠它止损
+                stop_early = True
+                logger.info(
+                    f"🛑 胜率早停：最近 100 局 {win_rate_100:.1%} 比历史最佳 {best_win_rate:.1%} 低超过 10 个百分点"
+                )
+            if mean_reward > best_mean_reward:
+                best_mean_reward = mean_reward
 
             elapsed = max(1e-6, time.time() - started)
             fps = seen_frames / elapsed
@@ -509,9 +583,16 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
                 StatsUtilities.plot_graph(episode_stats, mean_stats)
 
         elif result and result.valid and outcome == "timeout":
-            # 超时：计入有效局，但不进入 PPO（Phase 0 不做 bootstrap）
+            # 超时：计入有效局，并作为终止 transition 进入 PPO。
+            # 原实现整局丢弃，导致"站桩"既不扣分也没有梯度（实测超时 3 -> 17/50）。
             episodes += 1
             timeouts += 1
+            total_reward += TIMEOUT_PENALTY
+            if pending.rewards:
+                pending.rewards[-1] += TIMEOUT_PENALTY
+                pending.is_terminals[-1] = True
+                rollout.extend(pending)
+                valid_frames += len(pending.rewards)
             reward_stack.append(total_reward)
             valid_rewards.append(total_reward)
             valid_outcomes.append("timeout")
@@ -645,6 +726,9 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
 
     try:
         while True:
+            if stop_early:
+                logger.info("已触发胜率早停，保存后停止")
+                break
             if control.consume_stop():
                 logger.info("收到停止指令，保存后退出")
                 break
@@ -714,10 +798,11 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
                         "   当前场景不是预期的 Hornet Protector，或游戏版本/换 BOSS 导致状态数变化。\n"
                         "   请确认进入 GG_Hornet_1；如确实换了 BOSS，请修改 [env].boss_state_amount 或 --fresh。"
                     )
-                input_dim = obs_spec.flat_dim
+                input_dim = obs_spec.flat_dim + extra_obs
                 model, trainer, loaded = build_agent(cfg, input_dim, device, fresh=args.fresh)
+                output_desc = "9" if decoder is None else f"{len(HEAD_SIZES)} 头"
                 logger.info(
-                    f"网络就绪：input_dim={input_dim} 输出=9 设备={device} "
+                    f"网络就绪：input_dim={input_dim} 输出={output_desc} 设备={device} "
                     f"预训练={'已加载' if loaded else '未加载'} "
                     f"bossStateAmount={amount} bossScene={state.get('bossScene')}"
                 )
@@ -746,21 +831,34 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
                         is_terminal=True,
                         log_prob=last_log_prob,
                         value=last_value,
+                        mask=prev_mask,
                     )
                 finish_episode(result, state)
                 control.update(frames=valid_frames, episode=episodes)
                 continue
 
             # 4) 正常战斗帧：构建帧栈、推理、发手柄
-            win = windows.push(state, prev_action=last_action)
+            win = windows.push(state, prev_action=None if decoder is not None else last_action)
             stacked = win.flat
+            if decoder is not None:
+                stacked = np.concatenate([stacked, decoder.observation_features()])
             state_tensor = torch.as_tensor(stacked, device=device).unsqueeze(0)
 
-            with torch.no_grad():
-                action, log_prob, value = model.act(state_tensor)
+            mask = None
+            if decoder is not None:
+                ready = dash_ready(state)
+                mask = decoder.mask(dash_ready=ready)
+                with torch.no_grad():
+                    action, log_prob, value = model.act(
+                        state_tensor, torch.as_tensor(mask, device=device)
+                    )
+                active_actions = decoder.decode(action.squeeze(0).cpu().numpy(), dash_ready=ready)
+            else:
+                with torch.no_grad():
+                    action, log_prob, value = model.act(state_tensor)
+                action_array = action.squeeze(0).cpu().numpy()
+                active_actions = [i for i, flag in enumerate(action_array) if flag == 1]
 
-            action_array = action.squeeze(0).cpu().numpy()
-            active_actions = [i for i, flag in enumerate(action_array) if flag == 1]
             gamepad.update_gamepad(active_actions)
             last_active_actions = active_actions
 
@@ -789,10 +887,12 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
                     is_terminal=False,
                     log_prob=last_log_prob,
                     value=last_value,
+                    mask=prev_mask,
                 )
 
             prev_state = dict(state)
             prev_data = stacked.copy()
+            prev_mask = torch.as_tensor(mask, dtype=torch.bool) if mask is not None else None
             last_action = action.squeeze(0).detach()
             last_log_prob = log_prob.squeeze(0).detach()
             last_value = value.squeeze(0).detach()

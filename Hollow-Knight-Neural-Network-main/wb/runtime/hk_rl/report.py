@@ -771,6 +771,8 @@ def _render_html(meta: dict, stats: dict, charts: list[tuple[str, str]], records
         [
             f"Run ID：{meta['run_id'] or '—'}",
             f"生成时间：{meta['generated_at']}",
+            f"配置：{meta.get('config_path') or '—'}",
+            f"动作空间：{meta.get('arch') or '—'}",
             f"模式：{meta['mode']}",
             f"设备：{meta['device']}",
             f"更新间隔：{meta['update_timestep']} 帧",
@@ -854,6 +856,8 @@ def generate(cfg: dict, state: dict, *, output_dir: str | Path | None = None) ->
         "device": state.get("device") or "—",
         "update_timestep": state.get("update_timestep") or "—",
         "report_dir": str(report_dir),
+        "arch": str((cfg.get("model") or {}).get("arch", "mlp")),
+        "config_path": str(cfg.get("_config_path", "")),
     }
 
     content = _render_html(meta, stats, charts, records, findings, suggestions)

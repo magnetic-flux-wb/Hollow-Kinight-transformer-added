@@ -53,15 +53,21 @@ def resolve_device(name: str) -> torch.device:
     return torch.device(name)
 
 
-def load_model(path: str | Path, device: torch.device):
+def load_model(path: str | Path, device: torch.device, arch: str = "mlp"):
     from Python.Src.Models.ActorCritic import ActorCritic
 
     checkpoint = torch.load(str(path), map_location="cpu", weights_only=False)
     state = checkpoint.get("model_state_dict", checkpoint) if isinstance(checkpoint, dict) else checkpoint
     if "shared.0.weight" not in state:
-        raise SystemExit(f"❌ {path} 不是有效的 ActorCritic checkpoint")
+        raise SystemExit(f"❌ {path} 不是有效的 checkpoint")
     input_dim = int(state["shared.0.weight"].shape[1])
-    model = ActorCritic(input_dim, 9)
+    if str(arch).lower() == "macro":
+        from hk_rl.actions import HEAD_SIZES
+        from hk_rl.macro_policy import MacroActorCritic
+
+        model = MacroActorCritic(input_dim, HEAD_SIZES)
+    else:
+        model = ActorCritic(input_dim, 9)
     try:
         model.load_state_dict(state)
     except RuntimeError as exc:
@@ -138,6 +144,20 @@ def act(model, stacked, device, deterministic):
     return [i for i, flag in enumerate(action.squeeze(0).cpu().numpy()) if flag == 1]
 
 
+def act_macro(model, stacked, decoder, dash_ready_flag, device, deterministic):
+    """宏动作策略：取每个头的 argmax（确定性）或采样，再交给解码器。"""
+    mask = decoder.mask(dash_ready=dash_ready_flag)
+    with torch.inference_mode():
+        x = torch.as_tensor(stacked, device=device).unsqueeze(0)
+        features = model.shared(x)
+        dists = model._distributions(features)
+        if deterministic:
+            actions = torch.stack([torch.argmax(dist.logits, dim=-1) for dist in dists], dim=-1)
+        else:
+            actions = torch.stack([dist.sample() for dist in dists], dim=-1)
+    return decoder.decode(actions.squeeze(0).cpu().numpy(), dash_ready=dash_ready_flag)
+
+
 def evaluate_checkpoint(model, input_dim, cfg, args, device, pipe, gamepad, mock_env):
     from hk_rl.obs import WindowBuilder, actions_to_vector, build_obs_spec
 
@@ -156,12 +176,28 @@ def evaluate_checkpoint(model, input_dim, cfg, args, device, pipe, gamepad, mock
         )
     )
     obs_spec = build_obs_spec(cfg)
-    if obs_spec.flat_dim != input_dim:
+    arch = str((cfg.get("model") or {}).get("arch", "mlp")).lower()
+    decoder = None
+    if arch == "macro":
+        from hk_rl.actions import ActionConfig, MacroDecoder
+
+        actions_cfg = cfg.get("actions", {}) or {}
+        decoder = MacroDecoder(
+            ActionConfig(
+                charge_frames=int(actions_cfg.get("charge_frames", 100)),
+                heal_frames=int(actions_cfg.get("heal_frames", 45)),
+                pulse_frames=int(actions_cfg.get("pulse_frames", 1)),
+                dash_slash_fallback_to_slash=bool(
+                    actions_cfg.get("dash_slash_fallback_to_slash", True)
+                ),
+            )
+        )
+    extra_obs = decoder.n_observation_features if decoder is not None else 0
+    if obs_spec.flat_dim + extra_obs != input_dim:
         raise SystemExit(
-            f"❌ 观测维度 {obs_spec.flat_dim}（{obs_spec.describe()}）"
+            f"❌ 观测维度 {obs_spec.flat_dim + extra_obs}（{obs_spec.describe()}，arch={arch}）"
             f"与 checkpoint 输入维度 {input_dim} 不一致；"
-            "请确认 checkpoint 与当前 config"
-            "（boss_state_amount / model.window / obs.use_cooldowns）匹配。"
+            "请确认 checkpoint 与当前 config（model.arch / model.window / obs.use_cooldowns）匹配。"
         )
     windows = WindowBuilder(obs_spec)
     results = []
@@ -173,6 +209,8 @@ def evaluate_checkpoint(model, input_dim, cfg, args, device, pipe, gamepad, mock
     def reset():
         nonlocal last_actions
         windows.reset()
+        if decoder is not None:
+            decoder.reset()
         last_actions = []
 
     while len(results) < args.episodes and attempts < args.max_attempts:
@@ -221,10 +259,18 @@ def evaluate_checkpoint(model, input_dim, cfg, args, device, pipe, gamepad, mock
             continue
 
         win = windows.push(
-            state, prev_action=actions_to_vector(last_actions, obs_spec.n_actions)
+            state,
+            prev_action=None
+            if decoder is not None
+            else actions_to_vector(last_actions, obs_spec.n_actions),
         )
-        stacked = win.flat
-        active = act(model, stacked, device, args.deterministic)
+        if decoder is not None:
+            ready = float(state.get("dashCooldown") or 0.0) <= 0.0
+            stacked = np.concatenate([win.flat, decoder.observation_features()])
+            active = act_macro(model, stacked, decoder, ready, device, args.deterministic)
+        else:
+            stacked = win.flat
+            active = act(model, stacked, device, args.deterministic)
         gamepad.update_gamepad(active)
         last_actions = active
 
@@ -318,7 +364,9 @@ def main(argv=None) -> int:
     try:
         for path in checkpoints:
             print(f"\n===== 评估 {path} =====")
-            model, input_dim = load_model(path, device)
+            model, input_dim = load_model(
+                path, device, str((cfg.get("model") or {}).get("arch", "mlp"))
+            )
             args.checkpoint_path = path
             summary = evaluate_checkpoint(model, input_dim, cfg, args, device, pipe, gamepad, mock_env)
             outputs.append(summary)

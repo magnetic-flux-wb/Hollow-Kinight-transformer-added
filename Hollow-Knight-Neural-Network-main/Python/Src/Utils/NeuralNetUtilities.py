@@ -61,13 +61,15 @@ class NeuralNetUtilities:
             reward += 5 # around 5 points
 
         # Player death. If the previous state, the player had least one hp and now he is dead
+        # 终局信号必须压过过程奖励：900 血打满约 +900，原先死亡 -1 / 击杀 +1 完全被淹没，
+        # 策略因此没有"想赢"的动机（实测 300 局 0 胜、39 次超时）。
         if old_state['hp'] > 0 and state['hp'] <= 0:
-            return float(-1), True
+            return float(-40), True
 
         # Boss death.
         if old_state['bossHp'] > 0 and state['bossHp'] <= 0:
             print('Boss Death!')
-            return float(1), True
+            return float(300), True
 
         # encouraging the player to be aggressive
         prev_dx = old_state['bx'] - old_state['px']

@@ -1,0 +1,80 @@
+[15:33:37] 📊 TensorBoard 已启动：http://127.0.0.1:6006  (logdir=E:\备份\人工智能实践\2.0\Hollow-Knight-Neural-Network-main\Hollow-Knight-Neural-Network-main\wb\runs\tb)
+[15:33:37] ======================================================================
+[15:33:37] Hollow Knight PPO 训练环境（wb）· Phase 0：有效局 + 独立评估
+[15:33:37] 项目根目录 : E:\备份\人工智能实践\2.0\Hollow-Knight-Neural-Network-main\Hollow-Knight-Neural-Network-main
+[15:33:37] 配置       : E:\备份\人工智能实践\2.0\Hollow-Knight-Neural-Network-main\Hollow-Knight-Neural-Network-main\wb\config.macro.toml
+[15:33:37] 权重目录   : E:\备份\人工智能实践\2.0\Hollow-Knight-Neural-Network-main\Hollow-Knight-Neural-Network-main\wb\checkpoints_macro\weights
+[15:33:37] 观测规格   : window=4 cont=15 boss_states=77 frame=92 flat=368 extras=none
+[15:33:37] 日志       : E:\备份\人工智能实践\2.0\Hollow-Knight-Neural-Network-main\Hollow-Knight-Neural-Network-main\wb\logs_macro\train_20261129_153332.log
+[15:33:37] TensorBoard: E:\备份\人工智能实践\2.0\Hollow-Knight-Neural-Network-main\Hollow-Knight-Neural-Network-main\wb\runs\tb\20261129_153332
+[15:33:37] ======================================================================
+[15:33:37] 继续训练：episode=0 最近记录=0 最佳均值=-inf | 设备=cpu | 训练=开 | 更新间隔=4096
+[15:33:37] 本次训练目标：最多 50 局（帧数不限）
+[15:33:37] 有效局判定：min_steps=200 confirm=10 gap=30 max_steps=3000 full_hp=True
+[15:33:37] 控制台热键：p 暂停/继续 | s 立即保存 | t TensorBoard | +/- 学习率 | h 帮助 | q 保存退出
+[15:33:51] 网络就绪：input_dim=372 输出=7 头 设备=cpu 预训练=已加载 bossStateAmount=77 bossScene=423158243
+[15:34:00] episode 1：reward=-135.96 mean=-135.96 结果=loss 胜率=0.00% 局步数=997 有效帧=996 (112.9 fps)
+[15:34:14] episode 2：reward=33.05 mean=-51.45 结果=loss 胜率=0.00% 局步数=1615 有效帧=2610 (116.0 fps)
+[15:34:30] PPO 更新 @ 4135 有效帧：loss=101.1361 entropy=0.642 return_mean=33.020
+[15:34:30] episode 3：reward=86.05 mean=-5.62 结果=loss 胜率=0.00% 局步数=1526 有效帧=4135 (111.2 fps)
+[15:34:40] episode 4：reward=-231.95 mean=-62.20 结果=loss 胜率=0.00% 局步数=1019 有效帧=5153 (111.9 fps)
+[15:34:52] episode 5：reward=94.04 mean=-30.95 结果=loss 胜率=0.00% 局步数=1375 有效帧=6527 (112.8 fps)
+[15:35:03] episode 6：reward=-117.95 mean=-45.45 结果=loss 胜率=0.00% 局步数=1100 有效帧=7626 (113.1 fps)
+[15:35:18] PPO 更新 @ 8942 有效帧：loss=62.6469 entropy=1.285 return_mean=30.194
+[15:35:18] episode 7：reward=-7.95 mean=-40.09 结果=loss 胜率=0.00% 局步数=1317 有效帧=8942 (110.2 fps)
+[15:35:30] episode 8：reward=147.05 mean=-16.70 结果=loss 胜率=0.00% 局步数=1417 有效帧=10358 (111.3 fps)
+[15:35:41] episode 9：reward=-103.96 mean=-26.40 结果=loss 胜率=0.00% 局步数=1101 有效帧=11458 (111.6 fps)
+[15:35:51] episode 10：reward=-103.95 mean=-34.15 结果=loss 胜率=0.00% 局步数=1153 有效帧=12610 (112.0 fps)
+[15:36:05] PPO 更新 @ 13736 有效帧：loss=41.0961 entropy=1.216 return_mean=21.829
+[15:36:05] episode 11：reward=-57.95 mean=-36.31 结果=loss 胜率=0.00% 局步数=1127 有效帧=13736 (110.1 fps)
+[15:36:16] episode 12：reward=37.05 mean=-30.20 结果=loss 胜率=0.00% 局步数=1208 有效帧=14943 (110.5 fps)
+[15:36:30] episode 13：reward=-133.95 mean=-38.18 结果=loss 胜率=0.00% 局步数=1645 有效帧=16587 (111.6 fps)
+[15:36:41] episode 14：reward=-295.96 mean=-56.59 结果=loss 胜率=0.00% 局步数=1145 有效帧=17731 (111.9 fps)
+[15:36:54] PPO 更新 @ 18854 有效帧：loss=44.7583 entropy=1.158 return_mean=24.811
+[15:36:54] episode 15：reward=-233.95 mean=-68.42 结果=loss 胜率=0.00% 局步数=1124 有效帧=18854 (110.4 fps)
+[15:37:04] episode 16：reward=-149.95 mean=-73.51 结果=loss 胜率=0.00% 局步数=1098 有效帧=19951 (110.7 fps)
+[15:37:17] episode 17：reward=-173.95 mean=-79.42 结果=loss 胜率=0.00% 局步数=1503 有效帧=21453 (111.4 fps)
+[15:37:34] PPO 更新 @ 23114 有效帧：loss=25.4796 entropy=1.029 return_mean=17.087
+[15:37:34] episode 18：reward=-281.96 mean=-90.67 结果=loss 胜率=0.00% 局步数=1662 有效帧=23114 (111.0 fps)
+[15:37:45] episode 19：reward=-33.95 mean=-87.69 结果=loss 胜率=0.00% 局步数=1220 有效帧=24333 (111.4 fps)
+[15:37:56] episode 20：reward=-70.95 mean=-86.85 结果=loss 胜率=0.00% 局步数=1197 有效帧=25529 (111.6 fps)
+[15:38:08] episode 21：reward=-30.95 mean=-84.19 结果=loss 胜率=0.00% 局步数=1253 有效帧=26781 (111.8 fps)
+[15:38:21] PPO 更新 @ 27870 有效帧：loss=32.6812 entropy=0.973 return_mean=11.352
+[15:38:21] episode 22：reward=-149.95 mean=-87.18 结果=loss 胜率=0.00% 局步数=1090 有效帧=27870 (110.7 fps)
+[15:38:32] episode 23：reward=-263.95 mean=-94.86 结果=loss 胜率=0.00% 局步数=1325 有效帧=29194 (111.2 fps)
+[15:38:45] episode 24：reward=4.05 mean=-90.74 结果=loss 胜率=0.00% 局步数=1329 有效帧=30522 (111.4 fps)
+[15:38:55] episode 25：reward=-295.96 mean=-98.95 结果=loss 胜率=0.00% 局步数=1052 有效帧=31573 (111.5 fps)
+[15:39:07] PPO 更新 @ 32535 有效帧：loss=29.2458 entropy=1.003 return_mean=7.690
+[15:39:07] episode 26：reward=-327.96 mean=-107.76 结果=loss 胜率=0.00% 局步数=963 有效帧=32535 (110.5 fps)
+[15:39:18] episode 27：reward=-205.95 mean=-111.40 结果=loss 胜率=0.00% 局步数=1283 有效帧=33817 (110.9 fps)
+[15:39:33] episode 28：reward=-19.95 mean=-108.13 结果=loss 胜率=0.00% 局步数=1759 有效帧=35575 (111.4 fps)
+[15:39:48] PPO 更新 @ 36930 有效帧：loss=27.4401 entropy=0.883 return_mean=3.238
+[15:39:48] episode 29：reward=-134.95 mean=-109.05 结果=loss 胜率=0.00% 局步数=1356 有效帧=36930 (110.9 fps)
+[15:40:01] episode 30：reward=-24.95 mean=-106.25 结果=loss 胜率=0.00% 局步数=1569 有效帧=38498 (111.4 fps)
+[15:40:13] episode 31：reward=-231.96 mean=-110.31 结果=loss 胜率=0.00% 局步数=1300 有效帧=39797 (111.6 fps)
+[15:40:28] PPO 更新 @ 41202 有效帧：loss=26.9066 entropy=1.034 return_mean=0.396
+[15:40:28] episode 32：reward=-42.95 mean=-108.20 结果=loss 胜率=0.00% 局步数=1406 有效帧=41202 (111.1 fps)
+[15:40:38] episode 33：reward=-263.95 mean=-112.92 结果=loss 胜率=0.00% 局步数=1150 有效帧=42351 (111.3 fps)
+[15:40:51] episode 34：reward=70.05 mean=-107.54 结果=loss 胜率=0.00% 局步数=1413 有效帧=43763 (111.5 fps)
+[15:41:02] episode 35：reward=-71.95 mean=-106.52 结果=loss 胜率=0.00% 局步数=1083 有效帧=44845 (111.6 fps)
+[15:41:16] PPO 更新 @ 46091 有效帧：loss=28.8423 entropy=1.142 return_mean=0.974
+[15:41:16] episode 36：reward=18.04 mean=-103.06 结果=loss 胜率=0.00% 局步数=1247 有效帧=46091 (110.9 fps)
+[15:41:29] episode 37：reward=-9.95 mean=-100.55 结果=loss 胜率=0.00% 局步数=1491 有效帧=47581 (111.2 fps)
+[15:41:40] episode 38：reward=-38.95 mean=-98.92 结果=loss 胜率=0.00% 局步数=1076 有效帧=48656 (111.3 fps)
+[15:41:49] episode 39：reward=-263.95 mean=-103.16 结果=loss 胜率=0.00% 局步数=1003 有效帧=49658 (111.3 fps)
+[15:42:05] PPO 更新 @ 51105 有效帧：loss=31.1676 entropy=1.062 return_mean=-1.884
+[15:42:05] episode 40：reward=64.05 mean=-98.98 结果=loss 胜率=0.00% 局步数=1448 有效帧=51105 (110.9 fps)
+[15:42:16] episode 41：reward=-211.96 mean=-101.73 结果=loss 胜率=0.00% 局步数=1233 有效帧=52337 (111.1 fps)
+[15:42:30] episode 42：reward=-102.95 mean=-101.76 结果=loss 胜率=0.00% 局步数=1651 有效帧=53987 (111.4 fps)
+[15:42:45] PPO 更新 @ 55243 有效帧：loss=30.1546 entropy=1.427 return_mean=-0.542
+[15:42:45] episode 43：reward=36.05 mean=-98.56 结果=loss 胜率=0.00% 局步数=1257 有效帧=55243 (111.0 fps)
+[15:42:55] episode 44：reward=-134.95 mean=-99.38 结果=loss 胜率=0.00% 局步数=1166 有效帧=56408 (111.1 fps)
+[15:43:08] episode 45：reward=3.05 mean=-97.11 结果=loss 胜率=0.00% 局步数=1465 有效帧=57872 (111.3 fps)
+[15:43:20] episode 46：reward=-167.95 mean=-98.65 结果=loss 胜率=0.00% 局步数=1380 有效帧=59251 (111.5 fps)
+[15:43:32] PPO 更新 @ 60139 有效帧：loss=24.7936 entropy=1.316 return_mean=-3.661
+[15:43:32] episode 47：reward=-275.95 mean=-102.42 结果=loss 胜率=0.00% 局步数=889 有效帧=60139 (110.9 fps)
+[15:43:43] episode 48：reward=-38.95 mean=-101.10 结果=loss 胜率=0.00% 局步数=1276 有效帧=61414 (111.1 fps)
+[15:43:55] episode 49：reward=-161.95 mean=-102.34 结果=loss 胜率=0.00% 局步数=1221 有效帧=62634 (111.2 fps)
+[15:44:05] episode 50：reward=-231.95 mean=-104.93 结果=loss 胜率=0.00% 局步数=1046 有效帧=63679 (111.3 fps)
+[15:44:05] 已达到 max_episodes=50（胜 0 / 负 50 / 超时 0），正常停止
+[15:44:05] 💾 已保存（退出，episode=50，有效帧=63679，读取帧=69822）
