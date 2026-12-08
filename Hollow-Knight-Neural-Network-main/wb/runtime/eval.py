@@ -144,9 +144,9 @@ def act(model, stacked, device, deterministic):
     return [i for i, flag in enumerate(action.squeeze(0).cpu().numpy()) if flag == 1]
 
 
-def act_macro(model, stacked, decoder, dash_ready_flag, device, deterministic):
+def act_macro(model, stacked, decoder, device, deterministic):
     """宏动作策略：取每个头的 argmax（确定性）或采样，再交给解码器。"""
-    mask = decoder.mask(dash_ready=dash_ready_flag)
+    mask = decoder.mask()
     with torch.inference_mode():
         x = torch.as_tensor(stacked, device=device).unsqueeze(0)
         features = model.shared(x)
@@ -155,7 +155,7 @@ def act_macro(model, stacked, decoder, dash_ready_flag, device, deterministic):
             actions = torch.stack([torch.argmax(dist.logits, dim=-1) for dist in dists], dim=-1)
         else:
             actions = torch.stack([dist.sample() for dist in dists], dim=-1)
-    return decoder.decode(actions.squeeze(0).cpu().numpy(), dash_ready=dash_ready_flag)
+    return decoder.decode(actions.squeeze(0).cpu().numpy())
 
 
 def evaluate_checkpoint(model, input_dim, cfg, args, device, pipe, gamepad, mock_env):
@@ -265,9 +265,8 @@ def evaluate_checkpoint(model, input_dim, cfg, args, device, pipe, gamepad, mock
             else actions_to_vector(last_actions, obs_spec.n_actions),
         )
         if decoder is not None:
-            ready = float(state.get("dashCooldown") or 0.0) <= 0.0
             stacked = np.concatenate([win.flat, decoder.observation_features()])
-            active = act_macro(model, stacked, decoder, ready, device, args.deterministic)
+            active = act_macro(model, stacked, decoder, device, args.deterministic)
         else:
             stacked = win.flat
             active = act(model, stacked, device, args.deterministic)

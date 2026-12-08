@@ -66,6 +66,8 @@ class ActionConfig:
     pulse_frames: int = 1
     #: 冲刺斩要求冲刺可用；不可用时退化为普通挥刀。
     dash_slash_fallback_to_slash: bool = True
+    #: 冲刺冷却帧数（0.6 s @ 50 Hz）。由解码器自己数，不依赖 mod 的静态常量。
+    dash_cooldown_frames: int = 30
 
 
 @dataclass
@@ -77,6 +79,8 @@ class DecoderState:
     attack_release_modifier: int = AIM_NONE   # 蓄满松手时要不要按 上/下
     cast_left: int = 0
     pulse_left: dict[int, int] = field(default_factory=dict)  # 按钮 -> 剩余脉冲帧
+    # 距上次冲刺的帧数；初值很大表示「可用」
+    frames_since_dash: int = 1_000_000
 
 
 class MacroDecoder:
@@ -94,7 +98,7 @@ class MacroDecoder:
         self.last_attack_form = ATK_NONE
 
     # ------------------------------------------------------------------ 掩码
-    def mask(self, dash_ready: bool = True) -> np.ndarray:
+    def mask(self) -> np.ndarray:
         """返回 (7,) 的可用性掩码；False 表示该头本帧不可选。
 
         - jump 正在按住 A   -> 不能再选跳跃（需要先松开）
@@ -118,13 +122,14 @@ class MacroDecoder:
         return mask
 
     # ------------------------------------------------------------------ 主入口
-    def decode(self, action: np.ndarray, dash_ready: bool = True) -> list[int]:
+    def decode(self, action: np.ndarray) -> list[int]:
         """把本帧动作翻译成要按下的按钮索引列表；内部会推进一帧计时。"""
         action = np.asarray(action, dtype=np.int64).reshape(-1)
         if action.size != N_HEADS:
             raise ValueError(f"动作应有 {N_HEADS} 个分量，实际 {action.size}")
 
         st = self.state
+        st.frames_since_dash += 1
         buttons: set[int] = set()
         move, aim, jump, double_jump, dash, attack, cast = (int(x) for x in action)
 
@@ -183,6 +188,7 @@ class MacroDecoder:
 
         if dash:
             self._pulse(BTN_DASH, buttons)
+            st.frames_since_dash = 0
 
         if attack != ATK_NONE and not was_charging and st.attack_left == 0:
             self.last_attack_form = attack
@@ -193,9 +199,10 @@ class MacroDecoder:
                 if attack == ATK_CYCLONE:
                     buttons.add(BTN_UP)
             elif attack == ATK_DASH_SLASH:
-                if dash_ready:
+                if self.dash_ready:
                     self._pulse(BTN_DASH, buttons)
                     self._pulse(BTN_ATTACK, buttons)
+                    st.frames_since_dash = 0
                 elif self.cfg.dash_slash_fallback_to_slash:
                     self.degraded_dash_slash += 1
                     self.last_attack_form = ATK_SLASH
@@ -215,6 +222,16 @@ class MacroDecoder:
 
         self._advance_pulses(buttons)
         return sorted(buttons)
+
+    # ------------------------------------------------------------------ 状态查询
+    @property
+    def dash_ready(self) -> bool:
+        """冲刺是否可用。
+
+        mod 的 `dashCooldown` 是静态常量（恒 0.6），不能用它判断剩余冷却；
+        这里用「距上次冲刺的帧数」自己数。
+        """
+        return self.state.frames_since_dash >= self.cfg.dash_cooldown_frames
 
     # ------------------------------------------------------------------ 内部
     def _pulse(self, button: int, buttons: set[int]) -> None:

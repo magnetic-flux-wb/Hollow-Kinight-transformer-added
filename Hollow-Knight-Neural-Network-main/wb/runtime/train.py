@@ -333,6 +333,11 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
     logger.info(f"配置       : {cfg['_config_path']}")
     logger.info(f"权重目录   : {cfg['paths']['checkpoint_dir']}")
     logger.info(f"观测规格   : {obs_spec.describe()}")
+    if decoder is not None:
+        logger.info(
+            f"动作解码器 : macro · dash 冷却 {decoder.cfg.dash_cooldown_frames} 帧"
+            f"（Python 计时器）· 蓄力 {decoder.cfg.charge_frames} 帧 · 治疗 {decoder.cfg.heal_frames} 帧"
+        )
     logger.info(f"日志       : {logger.path}")
     logger.info(f"TensorBoard: {tb.run_dir}")
     logger.info("=" * 70)
@@ -846,13 +851,12 @@ def train_loop(cfg, args, device, gamepad, pipe, control: TrainerControl, tb: TB
 
             mask = None
             if decoder is not None:
-                ready = dash_ready(state)
-                mask = decoder.mask(dash_ready=ready)
+                mask = decoder.mask()
                 with torch.no_grad():
                     action, log_prob, value = model.act(
                         state_tensor, torch.as_tensor(mask, device=device)
                     )
-                active_actions = decoder.decode(action.squeeze(0).cpu().numpy(), dash_ready=ready)
+                active_actions = decoder.decode(action.squeeze(0).cpu().numpy())
             else:
                 with torch.no_grad():
                     action, log_prob, value = model.act(state_tensor)

@@ -133,14 +133,15 @@ class AttackFormTest(unittest.TestCase):
 
     def test_dash_slash_when_dash_ready(self):
         dec = MacroDecoder()
-        buttons = dec.decode(act(attack=ATK_DASH_SLASH), dash_ready=True)
+        buttons = dec.decode(act(attack=ATK_DASH_SLASH))
         self.assertIn(BTN_DASH, buttons)
         self.assertIn(BTN_ATTACK, buttons)
         self.assertEqual(dec.degraded_dash_slash, 0)
 
     def test_dash_slash_degrades_when_cooling(self):
         dec = MacroDecoder()
-        buttons = dec.decode(act(attack=ATK_DASH_SLASH), dash_ready=False)
+        dec.state.frames_since_dash = 3  # 刚冲刺过，还在冷却
+        buttons = dec.decode(act(attack=ATK_DASH_SLASH))
         self.assertNotIn(BTN_DASH, buttons, "冲刺冷却时不应发冲刺")
         self.assertIn(BTN_ATTACK, buttons, "应退化为普通挥刀")
         self.assertEqual(dec.degraded_dash_slash, 1)
